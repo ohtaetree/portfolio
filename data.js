@@ -1,3 +1,6 @@
+// Categories are shown even before works are added. New tags also appear automatically.
+const workCategories = ["Poster", "Motion Graphics", "Branding"];
+
 const posters = [
   {
     id: 1,
@@ -210,3 +213,4 @@ const posters = [
     imageUrl: "images/Poster 13_그디_WK15_주제.png",
   },
 ];
+

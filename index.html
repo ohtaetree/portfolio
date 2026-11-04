@@ -34,12 +34,13 @@
     <div class="section-row">
       <span class="section-title">Work</span>
       <div class="tag-filter" id="tag-filter">
-        <button class="tag-btn active" data-tag="all">All</button>
+        <button type="button" class="tag-btn active" data-tag="all" aria-pressed="true">All</button>
       </div>
-      <span class="section-count" id="visible-count"></span>
+      <span class="section-count" id="visible-count" aria-live="polite"></span>
     </div>
 
     <div class="poster-grid" id="poster-grid"></div>
+    <p class="gallery-empty" id="gallery-empty" hidden>No works in this category yet.</p>
 
   </main>
 
@@ -52,67 +53,97 @@
 </div>
 
 <script src="data.js"></script>
+<script src="media.js"></script>
 <script>
   const grid = document.getElementById('poster-grid');
   const filterWrap = document.getElementById('tag-filter');
   const countEl = document.getElementById('visible-count');
+  const emptyEl = document.getElementById('gallery-empty');
+  const allTags = [...new Set([...workCategories, ...posters.flatMap(p => p.tags || [])])];
+  const requestedTag = new URLSearchParams(location.search).get('category');
+  let activeTag = allTags.includes(requestedTag) ? requestedTag : 'all';
 
-  // Collect tags present in data
-  const allTags = [...new Set(posters.flatMap(p => p.tags))].sort();
   allTags.forEach(tag => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'tag-btn';
     btn.dataset.tag = tag;
     btn.textContent = tag;
     filterWrap.appendChild(btn);
   });
 
-  // Render cards
   posters.forEach(poster => {
-    const card = document.createElement('div');
+    const card = document.createElement('a');
     card.className = 'poster-card';
-    card.dataset.tags = poster.tags.join(',');
-
-    const hasImg = poster.imageUrl;
-    card.innerHTML = `
-      <div class="card-img-wrap">
-        ${hasImg ? `<img src="${poster.imageUrl}" alt="${poster.title}" loading="lazy" />` : ''}
-      </div>
-      <div class="card-body">
-        <div class="card-title">${poster.title}</div>
-      </div>
-    `;
-
-    card.addEventListener('click', () => { location.href = `poster.html?id=${poster.id}`; });
+    card.dataset.tags = JSON.stringify(poster.tags || []);
+    const media = document.createElement('div');
+    media.className = 'card-img-wrap';
+    const workMedia = getWorkMedia(poster);
+    if (workMedia.isVideo) media.className += ' card-img-wrap--video';
+    const thumbnail = workMedia.thumbnailUrl;
+    if (thumbnail) {
+      const img = document.createElement('img');
+      img.src = thumbnail;
+      img.alt = poster.title;
+      img.loading = 'lazy';
+      media.appendChild(img);
+    } else if (workMedia.nativeUrl) {
+      const video = document.createElement('video');
+      video.src = workMedia.nativeUrl;
+      video.preload = 'metadata';
+      video.muted = true;
+      video.playsInline = true;
+      video.setAttribute('aria-hidden', 'true');
+      media.appendChild(video);
+    }
+    if (workMedia.isVideo) {
+      const badge = document.createElement('span');
+      badge.className = 'card-video-badge';
+      badge.textContent = '▶ Video';
+      media.appendChild(badge);
+    }
+    const body = document.createElement('div');
+    body.className = 'card-body';
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.textContent = poster.title;
+    body.appendChild(title);
+    card.append(media, body);
+    card.dataset.id = poster.id;
     grid.appendChild(card);
   });
 
-  // Filter logic
-  let activeTag = 'all';
-
-  function updateCount() {
-    const visible = grid.querySelectorAll('.poster-card:not(.hidden)').length;
-    countEl.textContent = `${visible} works`;
+  function applyFilter() {
+    let visible = 0;
+    filterWrap.querySelectorAll('.tag-btn').forEach(btn => {
+      const selected = btn.dataset.tag === activeTag;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+    });
+    grid.querySelectorAll('.poster-card').forEach(card => {
+      const show = activeTag === 'all' || JSON.parse(card.dataset.tags).includes(activeTag);
+      card.classList.toggle('hidden', !show);
+      const category = activeTag === 'all' ? '' : `&category=${encodeURIComponent(activeTag)}`;
+      card.href = `poster.html?id=${encodeURIComponent(card.dataset.id)}${category}`;
+      if (show) visible++;
+    });
+    countEl.textContent = `${visible} ${visible === 1 ? 'work' : 'works'}`;
+    emptyEl.hidden = visible > 0;
   }
 
   filterWrap.addEventListener('click', e => {
     const btn = e.target.closest('.tag-btn');
     if (!btn) return;
-
     activeTag = btn.dataset.tag;
-    filterWrap.querySelectorAll('.tag-btn').forEach(b => b.classList.toggle('active', b === btn));
-
-    grid.querySelectorAll('.poster-card').forEach(card => {
-      const tags = card.dataset.tags.split(',');
-      const show = activeTag === 'all' || tags.includes(activeTag);
-      card.classList.toggle('hidden', !show);
-    });
-
-    updateCount();
+    const url = new URL(location.href);
+    if (activeTag === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', activeTag);
+    history.replaceState(null, '', url);
+    applyFilter();
   });
-
-  updateCount();
+  applyFilter();
 </script>
 
 </body>
 </html>
+

@@ -35,18 +35,32 @@
 </div>
 
 <script src="data.js"></script>
+<script src="media.js"></script>
 <script>
   const params  = new URLSearchParams(location.search);
   const id      = Number(params.get('id'));
-  const poster  = posters.find(p => p.id === id);
+  const original = posters.find(p => p.id === id);
+  const poster = original ? { ...original } : null;
   const main    = document.getElementById('main-content');
 
   if (!poster) {
-    main.innerHTML = `<div class="not-found">Poster not found.</div>`;
+    main.innerHTML = `<div class="not-found">Work not found.</div>`;
   } else {
     document.title = `${poster.title} — Portfolio`;
 
+    const workMedia = getWorkMedia(poster);
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+    // Escape content used in the existing template, including filenames and descriptions.
+    for (const key of ['title', 'creator', 'year', 'medium', 'dimensions', 'duration', 'concept', 'tool', 'description', 'story', 'imageUrl', 'thumbnailUrl', 'videoUrl']) {
+      if (poster[key]) poster[key] = escapeHtml(poster[key]);
+    }
+    poster.tags = (poster.tags || []).map(escapeHtml);
+    const hasVideo   = workMedia.isVideo;
     const hasImg     = poster.imageUrl;
+    const category = params.get('category');
+    const backUrl = category ? `index.html?category=${encodeURIComponent(category)}` : 'index.html';
     const hasDesc    = poster.description && poster.description.trim();
     const hasStory   = poster.story && poster.story.trim();
     const hasTags    = poster.tags && poster.tags.length;
@@ -54,16 +68,13 @@
     const hasTool    = poster.tool && poster.tool.trim();
 
     main.innerHTML = `
-      <div class="detail-wrap">
-        <a class="back-link" href="index.html">← Back to Work</a>
+      <div class="detail-wrap${hasVideo ? ' detail-wrap--video' : ''}">
+        <a class="back-link" href="${backUrl}">← Back to Work</a>
 
         <div class="detail-header">
           <h1 class="detail-title">${poster.title}</h1>
           <div class="detail-meta">
-            <span>${poster.creator}</span>
-            <span>${poster.year}</span>
-            <span>${poster.medium}</span>
-            <span>${poster.dimensions}</span>
+            ${[poster.creator, poster.year, poster.medium, poster.dimensions, poster.duration].filter(Boolean).map(value => `<span>${value}</span>`).join('')}
           </div>
           ${hasTags ? `
           <div class="detail-tags">
@@ -71,7 +82,24 @@
           </div>` : ''}
         </div>
 
-        ${hasImg ? `
+        ${workMedia.youtubeId ? `
+        <div class="detail-youtube-wrap" style="aspect-ratio: ${workMedia.aspectRatio}">
+          <iframe src="${workMedia.embedUrl}" title="${poster.title} — YouTube video"
+            loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen></iframe>
+        </div>
+        <p class="video-external"><a href="${workMedia.watchUrl}" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a></p>` : workMedia.invalidYouTube ? `
+        <p class="video-error">This video is currently unavailable.</p>` : hasVideo ? `
+        <div class="detail-video-wrap">
+          <video class="detail-video" controls playsinline preload="metadata"
+            ${poster.thumbnailUrl || hasImg ? `poster="${poster.thumbnailUrl || poster.imageUrl}"` : ''}
+            aria-label="${poster.title}">
+            <source src="${poster.videoUrl}" />
+            Your browser does not support video playback. <a href="${poster.videoUrl}">Open video</a>
+          </video>
+          <p class="video-error" hidden>Unable to load this video. <a href="${poster.videoUrl}">Open video</a></p>
+        </div>` : hasImg ? `
         <div class="detail-poster-wrap">
           <div class="detail-poster">
             <img src="${poster.imageUrl}" alt="${poster.title}" />
@@ -90,8 +118,15 @@
         </div>` : ''}
       </div>
     `;
+    if (workMedia.nativeUrl) {
+      const video = main.querySelector('video');
+      const showError = () => { main.querySelector('.video-error').hidden = false; };
+      video.addEventListener('error', showError);
+      video.querySelector('source').addEventListener('error', showError);
+    }
   }
 </script>
 
 </body>
 </html>
+
