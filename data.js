@@ -212,5 +212,15 @@ const posters = [
     tags: ["Poster"],
     imageUrl: "images/Poster 13_그디_WK15_주제.png",
   },
+  {
+    id: 16,
+    title: "love someone",
+    creator: "Taemok Oh",
+    medium: "Motion Graphics",
+    duration: "00:15",
+    tags: ["Motion Graphics"],
+    youtubeUrl: "https://www.youtube.com/shorts/mH0QqullxKg",
+    videoAspectRatio: "9 / 16",
+  },
 ];
 

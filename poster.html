@@ -58,6 +58,8 @@
     }
     poster.tags = (poster.tags || []).map(escapeHtml);
     const hasVideo   = workMedia.isVideo;
+    const [videoWidth, videoHeight] = workMedia.aspectRatio.split('/').map(Number);
+    const isPortraitVideo = videoWidth < videoHeight;
     const hasImg     = poster.imageUrl;
     const category = params.get('category');
     const backUrl = category ? `index.html?category=${encodeURIComponent(category)}` : 'index.html';
@@ -83,7 +85,7 @@
         </div>
 
         ${workMedia.youtubeId ? `
-        <div class="detail-youtube-wrap" style="aspect-ratio: ${workMedia.aspectRatio}">
+        <div class="detail-youtube-wrap${isPortraitVideo ? ' detail-youtube-wrap--portrait' : ''}" style="aspect-ratio: ${workMedia.aspectRatio}">
           <iframe src="${workMedia.embedUrl}" title="${poster.title} — YouTube video"
             loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
