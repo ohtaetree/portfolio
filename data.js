@@ -1,5 +1,6 @@
 // Categories are shown even before works are added. New tags also appear automatically.
-const workCategories = ["Poster", "Motion Graphics", "Branding"];
+// "Editorial" works open from the bookshelf in the studio.
+const workCategories = ["Poster", "Motion Graphics", "Editorial", "Branding"];
 
 const posters = [
   {
